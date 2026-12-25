@@ -10,7 +10,7 @@
 // @run-at       document-start
 // ==/UserScript==
 
-(function () {
+(function() {
   'use strict';
 
   // Disable "Leave site?" confirm dialogs on exit
@@ -18,7 +18,9 @@
     e.stopImmediatePropagation();
   }, true);
   Object.defineProperty(window, 'onbeforeunload', {
-    get() { return null; },
+    get() {
+      return null;
+    },
     set() {}
   });
 
@@ -30,9 +32,9 @@
   const BAR_SELECTOR = 'ytmusic-miniplayer, ytmusic-player-bar';
 
   // Tunable timing values
-  const IDLE_HIDE_MS = 2000;    // hide the bar this long after the last real mouse movement
-  const ENTER_GRACE_MS = 300;   // ignore pointer activity this long after entering theater mode
-  const MOVE_THRESHOLD_PX = 5;  // real movement needed to reveal the bar after entering
+  const IDLE_HIDE_MS = 2000; // hide the bar this long after the last real mouse movement
+  const ENTER_GRACE_MS = 300; // ignore pointer activity this long after entering theater mode
+  const MOVE_THRESHOLD_PX = 5; // real movement needed to reveal the bar after entering
 
   let isTheater = false;
   let idleTimer = null;
@@ -232,8 +234,8 @@
       // '64px' is the assumed default if YT Music doesn't expose the variable.
       if (originalNavBarHeight === null) {
         originalNavBarHeight = layout.style.getPropertyValue('--ytmusic-nav-bar-height') ||
-                               window.getComputedStyle(layout).getPropertyValue('--ytmusic-nav-bar-height').trim() ||
-                               '64px';
+          window.getComputedStyle(layout).getPropertyValue('--ytmusic-nav-bar-height').trim() ||
+          '64px';
       }
       layout.style.setProperty('--ytmusic-nav-bar-height', '0px', 'important');
     } else {
@@ -289,16 +291,35 @@
       updateNavBarHeight(true); // Set --ytmusic-nav-bar-height to 0px on ytmusic-app-layout only
       cleanParents(true); // Clean the parent chain dynamically
     } else {
-      document.documentElement.classList.remove(ACTIVE_CLASS);
-      document.documentElement.classList.remove(IDLE_CLASS);
-      updateNavBarHeight(false); // Restore original layout value
-      cleanParents(false); // Restore parent chain
+      document.documentElement.classList.remove(ACTIVE_CLASS, IDLE_CLASS);
+      updateNavBarHeight(false);
+      cleanParents(false);
       clearTimeout(idleTimer);
       anchorX = null;
       anchorY = null;
+
+      // Let YouTube Music re-measure once the restored layout is in place.
+      // No opacity or width hacks, so nothing blinks.
+      requestAnimationFrame(() => {
+        window.dispatchEvent(new Event('resize'));
+        document.querySelector('ytmusic-player')
+          ?.dispatchEvent(new CustomEvent('iron-resize', {
+            bubbles: true,
+            composed: true
+          }));
+      });
     }
-    // Nudge the window to force YTM to recalculate sizes instantly
-    setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+    // Nudge the window after two frames so YTM recalculates #song-image on exit
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        window.dispatchEvent(new Event('resize'));
+        const player = document.querySelector('ytmusic-player');
+        player?.dispatchEvent(new CustomEvent('iron-resize', {
+          bubbles: true,
+          composed: true
+        }));
+      });
+    });
   }
 
   function resetIdleTimer() {
@@ -335,7 +356,10 @@
       }
     });
 
-    observer.observe(layout, { attributes: true, attributeFilter: ['player-ui-state'] });
+    observer.observe(layout, {
+      attributes: true,
+      attributeFilter: ['player-ui-state']
+    });
     return true;
   }
 
@@ -344,7 +368,10 @@
   const bootstrapObserver = new MutationObserver(() => {
     if (!attachedLayout) attachedLayout = watchAppLayout();
   });
-  bootstrapObserver.observe(document.documentElement, { childList: true, subtree: true });
+  bootstrapObserver.observe(document.documentElement, {
+    childList: true,
+    subtree: true
+  });
 
   /*
    * True browser Fullscreen (separate from our CSS-driven theater mode).
